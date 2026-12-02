@@ -9,7 +9,6 @@
  <div class="card bar">
   <label>M³ máximo por canasto<input id="lim" type="number" step="0.01" min="0" value="0.05"></label>
   <label>Canastos por carro<input id="cap" type="number" min="2" value="6"></label>
-  <label id="lh" hidden>Hoja<select id="sh"></select></label>
   <label>Viaje (fecha)<select id="vj"><option value="">Todos</option></select></label>
   <button id="pdf" disabled>Descargar PDF</button>
   <button id="xls" disabled>Descargar Excel (tabla HTML)</button>
@@ -42,7 +41,7 @@ const inflate=u=>new Response(new Blob([u]).stream().pipeThrough(new Decompressi
 async function readXlsx(buf){
  const v=new DataView(buf),u=new Uint8Array(buf),td=new TextDecoder();
  let e=buf.byteLength-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
- if(e<0)throw new Error('El archivo .xlsx no es válido.');
+ if(e<0)throw new Error('El archivo no es válido.');
  const n=v.getUint16(e+10,true);let p=v.getUint32(e+16,true);const F={};
  for(let i=0;i<n;i++){
   const m=v.getUint16(p+10,true),cs=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),xl=v.getUint16(p+30,true),cl=v.getUint16(p+32,true),lo=v.getUint32(p+42,true);
@@ -84,30 +83,28 @@ function build(){
    if(p.length<2)solos.push(...p);else lotes.push({id:++n,viaje:p[0].viaje,dock:p[0].dock,p});
   }
  });
+ solos.sort((a,b)=>(a.viaje+a.dock).localeCompare(b.viaje+b.dock));
  R={lim,cap,chicos,grandes,solos,lotes,total:base.length};render();
 }
-
-const head=()=>`<tr><th>#</th><th>Pedido</th><th>Destino</th><th>Nombre</th><th class="n">Arts.</th><th class="n">Cant.</th><th class="n">M³</th></tr>`;
-const tr=(r,i)=>`<tr><td>${i}</td><td><b>${esc(r.ped)}</b></td><td>${esc(r.dest)}</td><td>${esc(r.nom)}</td><td class="n">${esc(r.arts)}</td><td class="n">${esc(r.cant)}</td><td class="n">${f2(r.m3)}</td></tr>`;
+const C='style="text-align:center"';
+const head=()=>`<tr><th>#</th><th>Pedido</th><th>Destino</th><th>Nombre</th><th>Viaje</th><th>Dock</th><th ${C}>Líneas</th><th ${C}>Cant.</th><th ${C}>M³</th></tr>`;
+const tr=(r,i)=>`<tr><td>${i}</td><td><b>${esc(r.ped)}</b></td><td>${esc(r.dest)}</td><td>${esc(r.nom)}</td><td>${esc(r.viaje)}</td><td>${esc(r.dock)}</td><td ${C}>${esc(r.arts)}</td><td ${C}>${esc(r.cant)}</td><td ${C}>${f2(r.m3)}</td></tr>`;
 const tbl=(a,extra)=>`<div class="t"><table>${head()}${a.map((r,i)=>tr(r,i+1)).join('')}</table></div>`;
-
 function render(){
  const {lim,cap,chicos,grandes,solos,lotes}=R,sa=/sin asignar/i;
  let h=`<div class="card kpis">
   <div class="kpi"><b>${R.total}</b><span>Pedidos totales</span></div>
   <div class="kpi"><b class="ok">${chicos.length}</b><span>Chicos (≤ ${lim} m³)</span></div>
-  <div class="kpi"><b>${lotes.length}</b><span>Lotes multipicking</span></div>
-  <div class="kpi"><b>${solos.length}</b><span>Chicos sin pareja</span></div>
+  <div class="kpi"><b>${lotes.length+(solos.length?1:0)}</b><span>Grupos multipicking</span></div>
+  <div class="kpi"><b>${solos.length}</b><span>Pedidos chicos sin dock</span></div>
   <div class="kpi"><b>${grandes.length}</b><span>Pedidos grandes</span></div></div>
-  <div style="color:var(--mut);font-size:12px">Archivo: ${esc(fname)} · Agrupador: N° de Viaje (${hasViaje?'del reporte':'calculado desde Fecha'}) + Dock · Máx. ${cap} canastos por carro · Generado ${new Date().toLocaleString('es-AR')}</div>
-  <h2>Lotes de multipicking</h2>`;
- h+=lotes.length?lotes.map(l=>`<div class="card"><b>Lote ${l.id}</b> · Viaje ${esc(l.viaje||'—')} · ${esc(l.dock)} · ${l.p.length} canastos
-  ${sa.test(l.dock)?'<span class="tag wa">⚠ Dock sin asignar: verificar ruta</span>':''}${tbl(l.p)}</div>`).join(''):'<div class="card">No hay lotes con este criterio.</div>';
- h+=`<h2>Chicos sin pareja (picking normal)</h2><div class="card">${solos.length?tbl(solos):'Ninguno.'}</div>
+  <h2>Grupos de multipicking</h2>`;
+ h+=lotes.length?lotes.map(l=>`<div class="card"><b>Grupo ${l.id}</b> · Viaje ${esc(l.viaje||'—')} · ${esc(l.dock)} · ${l.p.length} canastos
+  ${sa.test(l.dock)?'<span class="tag wa">⚠ Dock sin asignar: verificar ruta</span>':''}${tbl(l.p)}</div>`).join(''):'<div class="card">No hay grupos con este criterio.</div>';
+ h+=`<h2>Pedidos chicos sin dock (picking normal)</h2><div class="card">${solos.length?tbl(solos):'Ninguno.'}</div>
   <h2>Pedidos grandes (incluye M³ = 0.00)</h2><div class="card"><details><summary>${grandes.length} pedidos</summary>${tbl(grandes)}</details></div>`;
  $('#out').innerHTML=h;$('#pdf').disabled=$('#xls').disabled=false;
 }
-
 function useSheet(k){
  rows=parse(book[k]);if(!rows.length)throw new Error('No se encontraron pedidos en la hoja '+k+'.');
  $('#vj').innerHTML='<option value="">Todos</option>'+[...new Set(rows.map(r=>r.viaje))].sort().map(v=>`<option>${esc(v)}</option>`).join('');build();
@@ -120,11 +117,9 @@ async function load(file){
    book={Datos:[...doc.querySelectorAll('tr')].map(tr=>[...tr.children].map(c=>c.textContent.trim()))}}
   const ok=Object.keys(book).filter(k=>findHead(book[k])>=0);
   if(!ok.length)throw new Error('No encontré una hoja con las columnas Pedido y M3.');
-  $('#sh').innerHTML=ok.map(k=>`<option>${esc(k)}</option>`).join('');$('#lh').hidden=ok.length<2;
   useSheet(ok[0]);
  }catch(e){const o=document.querySelector('#out');o?o.innerHTML=`<div class="card wa">${esc(e.message)}</div>`:alert(e.message)}
 }
-$('#sh').onchange=e=>{try{useSheet(e.target.value)}catch(x){$('#out').innerHTML=`<div class="card wa">${esc(x.message)}</div>`}};
 const d=$('#drop');
 d.onclick=()=>$('#f').click();
 $('#f').onchange=e=>e.target.files[0]&&load(e.target.files[0]);
@@ -137,10 +132,10 @@ $('#pdf').onclick=()=>{document.querySelectorAll('details').forEach(x=>x.open=tr
 $('#xls').onclick=()=>{
  const line=(est,l,r,i)=>`<tr><td>${est}</td><td>${l}</td><td>${esc(r.viaje)}</td><td>${esc(r.dock)}</td><td>${i}</td><td>${esc(r.ped)}</td><td>${esc(r.dest)}</td><td>${esc(r.nom)}</td><td>${esc(r.arts)}</td><td>${esc(r.cant)}</td><td>${f2(r.m3)}</td></tr>`;
  let b='';
- R.lotes.forEach(l=>l.p.forEach((r,i)=>b+=line('Multipicking','Lote '+l.id,r,i+1)));
- R.solos.forEach(r=>b+=line('Chico sin pareja','',r,''));
+ R.lotes.forEach(l=>l.p.forEach((r,i)=>b+=line('Multipicking','Grupo '+l.id,r,i+1)));
+ R.solos.forEach(r=>b+=line('Pedido chico sin dock','',r,''));
  R.grandes.forEach(r=>b+=line('Grande','',r,''));
- const html=`<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table border="1"><tr><th>Estado</th><th>Lote</th><th>Viaje</th><th>Dock</th><th>Canasto</th><th>Pedido</th><th>Destino</th><th>Nombre Destino</th><th>Arts.</th><th>Cant.</th><th>M3</th></tr>${b}</table></body></html>`;
+ const html=`<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table border="1"><tr><th>Estado</th><th>Grupo</th><th>Viaje</th><th>Dock</th><th>Canasto</th><th>Pedido</th><th>Destino</th><th>Nombre Destino</th><th>Arts.</th><th>Cant.</th><th>M3</th></tr>${b}</table></body></html>`;
  const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel'}));
  a.download='multipicking_'+new Date().toISOString().slice(0,10)+'.xls';a.click();
