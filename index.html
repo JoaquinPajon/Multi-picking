@@ -1,17 +1,17 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Multipicking · Pedidos chicos</title>
+<title>WMS - Preparación de Multipicking</title>
 <link rel="stylesheet" href="style.css"></head><body>
-<h1>Multipicking · Detección de pedidos chicos</h1>
+<h1>WMS - Preparación de Multipicking</h1>
 <div class="noprint">
- <div id="drop" class="card">Arrastrá acá el extraíble del WMS (.XLS) o hacé clic para elegirlo<input id="f" type="file" accept=".xls,.xlsx,.html,.htm" hidden></div>
+ <div id="drop" class="card">Arrastrá acá el PLAN<input id="f" type="file" accept=".xls,.xlsx,.html,.htm" hidden></div>
  <div class="card bar">
   <label>M³ máximo por canasto<input id="lim" type="number" step="0.01" min="0" value="0.05"></label>
   <label>Canastos por carro<input id="cap" type="number" min="2" value="6"></label>
-  <label>Viaje (fecha)<select id="vj"><option value="">Todos</option></select></label>
+  <label>N° de Viaje<select id="vj"><option value="">Todos</option></select></label>
   <button id="pdf" disabled>Descargar PDF</button>
-  <button id="xls" disabled>Descargar Excel (tabla HTML)</button>
+  <button id="xls" disabled>Descargar Excel</button>
  </div>
 </div>
 <div id="out"></div>
@@ -96,12 +96,12 @@ function render(){
   <div class="kpi"><b>${R.total}</b><span>Pedidos totales</span></div>
   <div class="kpi"><b class="ok">${chicos.length}</b><span>Chicos (≤ ${lim} m³)</span></div>
   <div class="kpi"><b>${lotes.length+(solos.length?1:0)}</b><span>Grupos multipicking</span></div>
-  <div class="kpi"><b>${solos.length}</b><span>Pedidos chicos sin dock</span></div>
+  <div class="kpi"><b>${solos.length}</b><span>Pedidos chicos sin coincidencias</span></div>
   <div class="kpi"><b>${grandes.length}</b><span>Pedidos grandes</span></div></div>
   <h2>Grupos de multipicking</h2>`;
  h+=lotes.length?lotes.map(l=>`<div class="card"><b>Grupo ${l.id}</b> · Viaje ${esc(l.viaje||'—')} · ${esc(l.dock)} · ${l.p.length} canastos
-  ${sa.test(l.dock)?'<span class="tag wa">⚠ Dock sin asignar: verificar ruta</span>':''}${tbl(l.p)}</div>`).join(''):'<div class="card">No hay grupos con este criterio.</div>';
- h+=`<h2>Pedidos chicos sin dock (picking normal)</h2><div class="card">${solos.length?tbl(solos):'Ninguno.'}</div>
+  ${sa.test(l.dock)?'<span class="tag wa">⚠ SIN DOCK ASIGNADO</span>':''}${tbl(l.p)}</div>`).join(''):'<div class="card">No hay grupos con este criterio.</div>';
+ h+=`<h2>Pedidos chicos sin coincidencias</h2><div class="card">${solos.length?tbl(solos):'Ninguno.'}</div>
   <h2>Pedidos grandes (incluye M³ = 0.00)</h2><div class="card"><details><summary>${grandes.length} pedidos</summary>${tbl(grandes)}</details></div>`;
  $('#out').innerHTML=h;$('#pdf').disabled=$('#xls').disabled=false;
 }
