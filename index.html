@@ -34,11 +34,22 @@ function parse(trs){
  const hi=findHead(trs);
  if(hi<0)throw new Error('No encontré las columnas Pedido y M3 en el archivo.');
  const h=trs[hi].map(norm),ix=n=>h.indexOf(n),iv=h.findIndex(x=>/viaje/.test(x));
- const c={ped:ix('pedido'),dest:ix('destino'),nom:ix('nombre destino'),arts:ix('arts.'),cant:ix('cant.'),m3:h.findIndex(M3),dock:ix('dock'),fecha:ix('fecha')};
- hasViaje=iv>=0;
- return trs.slice(hi+1).filter(r=>/^\d+$/.test(r[c.ped]||'')).map(r=>{const f=fdate(r[c.fecha]||'');return{
-  ped:r[c.ped],dest:r[c.dest]||'',nom:r[c.nom]||'',arts:r[c.arts]||'',cant:r[c.cant]||'',
-  m3:num(r[c.m3]),dock:(r[c.dock]||'').trim()||'Sin dock',viaje:(hasViaje&&r[iv])||vj(f)}});
+ const c={ped:ix('pedido'),dest:ix('destino'),nom:ix('nombre destino'),arts:ix('arts.'),cant:ix('cant.'),m3:h.findIndex(M3),dock:ix('dock'),fecha:ix('fecha'),via:iv};
+ const D=trs.slice(hi+1);
+ /* Los encabezados pueden estar corridos respecto de los datos (columnas de más en el título).
+    Se prueba cada desplazamiento y se queda el que deja más filas válidas (N° de pedido + M3). */
+ const ok=(r,s)=>/^\d{4,}$/.test(r[c.ped+s]||'')&&/^\d[\d.,]*$/.test(r[c.m3+s]||'');
+ let sh=0,top=-1;
+ for(let s=-8;s<=8;s++){
+  if(c.ped+s<0||c.m3+s<0)continue;
+  const n=D.filter(r=>ok(r,s)).length;
+  if(n>top||(n===top&&Math.abs(s)<Math.abs(sh))){top=n;sh=s}
+ }
+ const k={};for(const n in c)k[n]=c[n]<0?-1:c[n]+sh;
+ hasViaje=k.via>=0;
+ return D.filter(r=>ok(r,sh)).map(r=>{const f=fdate(r[k.fecha]||'');return{
+  ped:r[k.ped],dest:r[k.dest]||'',nom:r[k.nom]||'',arts:r[k.arts]||'',cant:r[k.cant]||'',
+  m3:num(r[k.m3]),dock:(r[k.dock]||'').trim()||'Sin dock',viaje:(hasViaje&&r[k.via])||vj(f)}});
 }
 const inflate=u=>new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
 async function readXlsx(buf){
